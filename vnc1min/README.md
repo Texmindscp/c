@@ -1,10 +1,10 @@
 # 🌐 Thorium Browser VNC Server
 
-A lightweight, stable, and fully internet-connected Linux VNC desktop environment running Thorium/Chromium browser inside a Docker container. Perfect for remote browsing, automation, and headless browser operations.
+A Linux VNC desktop environment running Chromium inside a Docker container. The image is based on Ubuntu 24.04 and installs Chromium from Debian's signed Bookworm packages because Ubuntu's `chromium-browser` package is a Snap launcher that does not provide a runnable browser in this container.
 
 ## ✨ Features
 
-- **Lightweight Setup**: Based on Alpine Linux (~100MB base image)
+- **Ubuntu 24.04 + Chromium**: Ubuntu base image with signed Debian Bookworm Chromium packages
 - **No Crashes**: Optimized Chromium settings for container stability
 - **Internet Connectivity**: Full network access with DNS resolution
 - **VNC Remote Desktop**: Connect via VNC client (port 5900)
@@ -93,40 +93,33 @@ docker run -e VNC_PASSWORD=yourpassword thorium-vnc
 
 ### Adjust Display Resolution
 
-Edit `docker-compose.yml` or Dockerfile to change geometry:
+Copy `.env.example` to `.env` and set the display dimensions:
 
-```bash
-# Change from 1280x960 to 1920x1080
-# In entrypoint.sh, change:
-# Xvfb :1 -screen 0 1280x960x24
-# to:
-Xvfb :1 -screen 0 1920x1080x24
+```dotenv
+DISPLAY_WIDTH=1280
+DISPLAY_HEIGHT=720
+DISPLAY_DEPTH=24
 ```
 
-### Enable GPU Acceleration (if host has GPU)
+Smaller dimensions reduce framebuffer and VNC transfer work. A depth of `16` can further reduce VNC bandwidth, with lower color fidelity.
 
-Uncomment in docker-compose.yml:
-```yaml
-devices:
-  - /dev/dri:/dev/dri
-```
+### GPU Acceleration
 
-And modify CHROMIUM_FLAGS to remove `--disable-gpu`
+GPU acceleration is disabled by default because the container does not receive a host GPU. Only enable it after configuring GPU device access and verifying the host driver/runtime; removing `--disable-gpu` alone does not provide GPU acceleration.
 
-### Custom Browser Startup
+### Chromium Flags
 
-Modify the browser launch command in `entrypoint.sh`:
+Set space-separated flags in `.env`; startup applies them. The default no longer disables Chromium's shared-memory usage or preconnect behavior.
 
-```bash
-CHROMIUM_FLAGS="--no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9222 --volume-state='/custom/path'"
-chromium $CHROMIUM_FLAGS &
+```dotenv
+CHROMIUM_FLAGS=--no-sandbox --disable-gpu --remote-debugging-port=9222 --remote-debugging-address=0.0.0.0 --no-first-run --no-default-browser-check --disable-sync --disable-background-networking
 ```
 
 ## 📊 System Resources
 
 - **Minimum**: 1 CPU, 512MB RAM
 - **Recommended**: 2 CPUs, 1-2GB RAM
-- **Disk**: ~500MB (image) + cache
+- **Disk**: about 1.6GB for the current amd64 image + browser profile/cache
 
 ## 🐛 Troubleshooting
 
@@ -158,8 +151,8 @@ docker-compose up
 ### High CPU Usage
 
 - Disable auto-update in Chromium settings
-- Use `--disable-background-networking` flag
-- Modify CHROMIUM_FLAGS in entrypoint.sh
+- Keep `--disable-background-networking` in `CHROMIUM_FLAGS`
+- Close unused tabs and reduce the display dimensions in `.env`
 
 ### No Internet Connection
 
@@ -266,15 +259,15 @@ docker-compose up -d
 
 ## 📦 What's Included
 
-- **Alpine Linux 3.19**: Minimal footprint (~5MB core)
-- **TigerVNC Server**: High-performance VNC server
+- **Ubuntu 24.04**
+- **x11vnc**: VNC server attached to Xvfb
 - **noVNC**: Web-based VNC client
 - **Xvfb**: Virtual framebuffer for headless operation
 - **OpenBox**: Lightweight window manager
 - **PulseAudio**: Audio support
-- **Chromium/Thorium**: Web browser engine
+- **Chromium**: Installed from Debian Bookworm packages, pinned so other dependencies remain Ubuntu packages when available
 - **Standard Fonts**: Liberation fonts for web compatibility
-- **Network Tools**: curl, wget for connectivity verification
+- **Network Tools**: curl and ping for connectivity verification
 
 ## 🤝 Contributing
 
@@ -290,11 +283,11 @@ MIT License - Feel free to use for personal and commercial projects.
 
 ## ⚡ Performance Tips
 
-1. **Disable unnecessary extensions** in browser
-2. **Use lightweight websites** - heavy JS sites may lag over remote connections
-3. **Adjust network bandwidth** - VNC compression settings
-4. **Monitor container memory** - adjust JVM heap if needed
-5. **Use persistent volumes** - speeds up repeat launches
+1. **Shared memory**: Compose allocates a 1 GiB `/dev/shm` capacity for Chromium rather than forcing it to use `/tmp`; this is a limit, not a 1 GiB reservation.
+2. **Reduce display size**: Set a smaller `DISPLAY_WIDTH` / `DISPLAY_HEIGHT` in `.env` to reduce screen rendering and VNC traffic.
+3. **Reduce color depth**: Set `DISPLAY_DEPTH=16` when lower color fidelity is acceptable.
+4. **Browser workload**: Close unused tabs and extensions; page scripts and video decoding can dominate CPU and memory.
+5. **Measure before tuning**: Use `docker stats thorium-vnc-server` while idle and during the same page workload.
 
 ## 📞 Support & Debugging
 

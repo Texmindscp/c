@@ -14,12 +14,37 @@ export VNCDESKTOP="Thorium Browser Desktop"
 export USER=root
 export HOME=/root
 
+# Keep the virtual display and VNC geometry in sync; smaller dimensions reduce
+# both framebuffer work and the amount of screen data sent to VNC clients.
+DISPLAY_WIDTH="${DISPLAY_WIDTH:-1280}"
+DISPLAY_HEIGHT="${DISPLAY_HEIGHT:-720}"
+DISPLAY_DEPTH="${DISPLAY_DEPTH:-24}"
+if [[ ! "$DISPLAY_WIDTH" =~ ^[1-9][0-9]*$ ]] ||
+    [[ ! "$DISPLAY_HEIGHT" =~ ^[1-9][0-9]*$ ]] ||
+    [[ ! "$DISPLAY_DEPTH" =~ ^[1-9][0-9]*$ ]]; then
+    echo "DISPLAY_WIDTH, DISPLAY_HEIGHT, and DISPLAY_DEPTH must be positive integers" >&2
+    exit 1
+fi
+DISPLAY_GEOMETRY="${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}"
+XVFB_SCREEN="${DISPLAY_GEOMETRY}x${DISPLAY_DEPTH}"
+VNC_PASSWORD="${VNC_PASSWORD:-vnc}"
+CHROMIUM_PROFILE_DIR=/root/.config/chromium
+
 # Clean up any stale X locks
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1 2>/dev/null || true
+mkdir -p /root/.vnc
+x11vnc -storepasswd "$VNC_PASSWORD" /root/.vnc/passwd >/dev/null
+chmod 600 /root/.vnc/passwd
+mkdir -p "$CHROMIUM_PROFILE_DIR"
+if ! pgrep -x chromium >/dev/null 2>&1; then
+    rm -f "$CHROMIUM_PROFILE_DIR/SingletonLock" \
+        "$CHROMIUM_PROFILE_DIR/SingletonCookie" \
+        "$CHROMIUM_PROFILE_DIR/SingletonSocket"
+fi
 
 # Create X virtual framebuffer
 echo "📺 Starting Xvfb..."
-Xvfb :1 -screen 0 1280x960x24 -ac +extension RANDR +extension GLX 2>/dev/null &
+Xvfb :1 -screen 0 "$XVFB_SCREEN" -ac +extension RANDR +extension GLX 2>/dev/null &
 XVFB_PID=$!
 
 # Wait for X to start
@@ -38,9 +63,8 @@ echo "🖥️ Starting VNC Server on port 5900..."
 x11vnc -display :1 \
     -forever \
     -shared \
-    -nopw \
     -rfbport 5900 \
-    -geometry 1280x960 \
+    -geometry "$DISPLAY_GEOMETRY" \
     -rfbauth /root/.vnc/passwd \
     -desktop "Thorium Browser" \
     2>&1 &
@@ -67,22 +91,25 @@ NOVNC_PID=$!
 
 # Apply display settings
 sleep 1
-xrandr -s 1280x960 2>/dev/null || true
+xrandr -s "$DISPLAY_GEOMETRY" 2>/dev/null || true
 
-# Launch Thorium/Chromium Browser with stability flags
-echo "🌍 Starting Thorium Browser..."
-CHROMIUM_FLAGS="--no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=9222 --no-first-run --no-default-browser-check --disable-sync --disable-default-apps --disable-component-extensions-with-background-pages --disable-pings --disable-hang-monitor --disable-prompt-on-repost --no-service-autorun --disable-background-networking --disable-client-side-phishing-detection --disable-popup-blocking --disable-preconnect"
+# Launch Chromium with container stability flags
+echo "🌍 Starting Chromium Browser..."
+DEFAULT_CHROMIUM_FLAGS="--no-sandbox --disable-gpu --remote-debugging-port=9222 --remote-debugging-address=0.0.0.0 --no-first-run --no-default-browser-check --disable-sync --disable-background-networking"
+read -r -a CHROMIUM_ARGS <<< "${CHROMIUM_FLAGS:-$DEFAULT_CHROMIUM_FLAGS}"
 
-# Start Chromium in the background
-chromium-browser $CHROMIUM_FLAGS 2>/dev/null || chromium $CHROMIUM_FLAGS 2>/dev/null &
-BROWSER_PID=$!
+if command -v chromium >/dev/null 2>&1; then
+    BROWSER_BIN=chromium
+elif command -v chromium-browser >/dev/null 2>&1; then
+    BROWSER_BIN=chromium-browser
+else
+    echo "Chromium executable not found" >&2
+    exit 1
+fi
 
-# Keep running
-echo "✅ VNC Server is running!"
-echo "📍 VNC Connection: localhost:5900 (password: vnc)"
+# Run Chromium as the container's main process so a browser failure restarts the service.
+echo "Starting VNC and noVNC services..."
+echo "📍 VNC Connection: localhost:5900"
 echo "🌐 Web Browser: http://localhost:6080/vnc.html"
 echo "🔧 Chromium Remote Debug: http://localhost:9222"
-echo ""
-
-# Keep the container alive
-tail -f /dev/null
+exec "$BROWSER_BIN" "${CHROMIUM_ARGS[@]}"

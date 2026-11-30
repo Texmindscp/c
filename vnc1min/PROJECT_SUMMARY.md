@@ -179,21 +179,23 @@ curl http://localhost:6080/vnc.html
 | Metric | Value | Notes |
 |--------|-------|-------|
 | Base Image Size | ~324 MB | Ubuntu 24.04 minimal |
-| Final Image Size | ~500-600 MB | Includes Chromium |
-| Memory Usage | 200-400 MB | Idle browser |
+| Final Image Size | ~1.6 GB | Current amd64 build; varies with package updates |
+| Memory Usage | ~226 MB | One idle sample; varies by host and browser workload |
 | Startup Time | 15-20 sec | First run ~30-45 sec |
 | Network | Full duplex | No restrictions |
-| Display | 1280x960 | Configurable |
+| Display | 1280x720 | Configurable via `.env` |
 | Audio | Supported | Via PulseAudio |
 
 ## 🛠️ Customization Examples
 
 ### Change Display Resolution
-Edit `Dockerfile` or `entrypoint.sh`:
-```bash
-# Change 1280x960 to your desired resolution
-Xvfb :1 -screen 0 1920x1080x24
+Copy `.env.example` to `.env` and set:
+```dotenv
+DISPLAY_WIDTH=1920
+DISPLAY_HEIGHT=1080
+DISPLAY_DEPTH=24
 ```
+Apply with `docker-compose up -d`.
 
 ### Increase Memory Limit
 In `docker-compose.yml`:

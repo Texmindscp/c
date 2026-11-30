@@ -124,10 +124,11 @@ memswap: '512m'
 
 ### For High-Latency Networks
 
-In entrypoint.sh, modify VNC settings:
-```bash
-vncserver :1 -geometry 1280x960 -depth 16 -rfbport 5900  # Lower color depth
+Copy `.env.example` to `.env` and use a lower color depth:
+```dotenv
+DISPLAY_DEPTH=16
 ```
+Lower `DISPLAY_WIDTH` and `DISPLAY_HEIGHT` as well to reduce screen updates.
 
 ### For Better Performance
 

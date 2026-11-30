@@ -151,23 +151,15 @@ Edit the password in Dockerfile or pass as environment variable:
 docker run -e VNC_PASSWORD=newpass thorium-vnc:latest
 ```
 
-### Increase Display Resolution
+### Change Display Resolution
 
-Edit `entrypoint.sh`, change:
-```bash
-# From:
-Xvfb :1 -screen 0 1280x960x24
-
-# To:
-Xvfb :1 -screen 0 1920x1080x24
+Copy `.env.example` to `.env` and set the display dimensions:
+```dotenv
+DISPLAY_WIDTH=1920
+DISPLAY_HEIGHT=1080
+DISPLAY_DEPTH=24
 ```
-
-Then rebuild:
-```bash
-docker-compose down -v
-docker-compose build --no-cache
-docker-compose up -d
-```
+Apply with `docker-compose up -d`.
 
 ## ⚠️ Common Issues & Solutions
 

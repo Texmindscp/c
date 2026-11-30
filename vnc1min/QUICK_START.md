@@ -101,21 +101,23 @@ lsof -i :6080
 docker run -e VNC_PASSWORD=newpassword thorium-vnc
 ```
 
-### Increase display resolution
-Edit `entrypoint.sh`:
-```bash
-# Change from 1280x960 to 1920x1080
-Xvfb :1 -screen 0 1920x1080x24
+### Change display resolution
+Copy `.env.example` to `.env` and set:
+```dotenv
+DISPLAY_WIDTH=1920
+DISPLAY_HEIGHT=1080
+DISPLAY_DEPTH=24
 ```
+Apply with `docker-compose up -d`.
 
 ---
 
 ## Performance Tips
 
-1. **Disable extensions** in Chromium
-2. **Close unused tabs** to save memory
-3. **Use 16-bit color** on slow networks (edit Dockerfile)
-4. **Allocate more RAM** if available: `docker run -m 2g thorium-vnc`
+1. The Compose service provides 1 GiB of `/dev/shm` capacity for Chromium; it is not preallocated.
+2. Copy `.env.example` to `.env`, then lower `DISPLAY_WIDTH` / `DISPLAY_HEIGHT` to reduce screen rendering and VNC traffic.
+3. Set `DISPLAY_DEPTH=16` if lower color fidelity is acceptable.
+4. Close unused tabs and extensions; browser page workload is usually the largest variable cost.
 
 ---
 

@@ -6,27 +6,29 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: thorium-vnc-server
+    # Chromium uses shared memory for renderer communication. The default
+    # Docker /dev/shm size (64 MiB) is too small for a browser desktop.
+    shm_size: 1gb
     ports:
       # VNC remote desktop protocol
-      - "5900:5900"
+      - "127.0.0.1:5900:5900"
       # noVNC web interface (http)
-      - "6080:6080"
+      - "127.0.0.1:6080:6080"
       # Optional: Chromium remote debugging protocol
-      - "9222:9222"
+      - "127.0.0.1:9222:9222"
     environment:
-      # VNC settings
-      - DISPLAY=:1
-      - VNC_PASSWORD=vnc
-      # Chromium/Thorium settings for container stability
-      - CHROMIUM_FLAGS=--no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run --no-default-browser-check --disable-sync
-      # Network settings for offline support
-      - http_proxy=
-      - https_proxy=
-      - NO_PROXY=localhost,127.0.0.1
-      # Chromium offline/cache settings
-      - GOOGLE_API_KEY=disabled
-      - GOOGLE_DEFAULT_CLIENT_ID=disabled
-      - GOOGLE_DEFAULT_CLIENT_SECRET=disabled
+      DISPLAY: :1
+      VNC_PASSWORD: ${VNC_PASSWORD:-vnc}
+      DISPLAY_WIDTH: ${DISPLAY_WIDTH:-1280}
+      DISPLAY_HEIGHT: ${DISPLAY_HEIGHT:-720}
+      DISPLAY_DEPTH: ${DISPLAY_DEPTH:-24}
+      CHROMIUM_FLAGS: ${CHROMIUM_FLAGS:-}
+      http_proxy: ""
+      https_proxy: ""
+      NO_PROXY: localhost,127.0.0.1
+      GOOGLE_API_KEY: disabled
+      GOOGLE_DEFAULT_CLIENT_ID: disabled
+      GOOGLE_DEFAULT_CLIENT_SECRET: disabled
     volumes:
       # Persist browser profile/cache
       - thorium-data:/root/.config/chromium
@@ -36,7 +38,9 @@ services:
     tty: true
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:6080/vnc.html"]
+      test:
+        - CMD-SHELL
+        - curl -fsS http://localhost:6080/vnc.html >/dev/null && curl -fsS http://127.0.0.1:9222/json/version >/dev/null && bash -c '</dev/tcp/127.0.0.1/5900'
       interval: 30s
       timeout: 10s
       retries: 3
